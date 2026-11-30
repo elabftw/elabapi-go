@@ -3531,6 +3531,21 @@ func (e PostInstanceBrandingMultipartBodyAction) Valid() bool {
 	}
 }
 
+// Defines values for ReadInstanceRorsParamsScope.
+const (
+	All ReadInstanceRorsParamsScope = "all"
+)
+
+// Valid indicates whether the value is a known member of the ReadInstanceRorsParamsScope enum.
+func (e ReadInstanceRorsParamsScope) Valid() bool {
+	switch e {
+	case All:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadItemsParamsRelatedOrigin.
 const (
 	ReadItemsParamsRelatedOriginExperiments ReadItemsParamsRelatedOrigin = "experiments"
@@ -9566,6 +9581,20 @@ type PostInstanceBrandingMultipartBody struct {
 // PostInstanceBrandingMultipartBodyAction defines parameters for PostInstanceBranding.
 type PostInstanceBrandingMultipartBodyAction string
 
+// ReadInstanceRorsParams defines parameters for ReadInstanceRors.
+type ReadInstanceRorsParams struct {
+	// Scope Use `all` to get the ROR associations of the instance and of all teams (Sysadmin only).
+	Scope *ReadInstanceRorsParamsScope `form:"scope,omitempty" json:"scope,omitempty"`
+}
+
+// ReadInstanceRorsParamsScope defines parameters for ReadInstanceRors.
+type ReadInstanceRorsParamsScope string
+
+// ReadInstanceRors200JSONResponseBody_Item defines parameters for ReadInstanceRors.
+type ReadInstanceRors200JSONResponseBody_Item struct {
+	union json.RawMessage
+}
+
 // ReadItemsParams defines parameters for ReadItems.
 type ReadItemsParams struct {
 	// Q Search for a term in title, body or elabid.
@@ -11980,6 +12009,68 @@ func (t *PostInstanceJSONBody) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsRor returns the union data inside the ReadInstanceRors200JSONResponseBody_Item as a Ror
+func (t ReadInstanceRors200JSONResponseBody_Item) AsRor() (Ror, error) {
+	var body Ror
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRor overwrites any union data inside the ReadInstanceRors200JSONResponseBody_Item as the provided Ror
+func (t *ReadInstanceRors200JSONResponseBody_Item) FromRor(v Ror) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRor performs a merge with any union data inside the ReadInstanceRors200JSONResponseBody_Item, using the provided Ror
+func (t *ReadInstanceRors200JSONResponseBody_Item) MergeRor(v Ror) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTeamRor returns the union data inside the ReadInstanceRors200JSONResponseBody_Item as a TeamRor
+func (t ReadInstanceRors200JSONResponseBody_Item) AsTeamRor() (TeamRor, error) {
+	var body TeamRor
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTeamRor overwrites any union data inside the ReadInstanceRors200JSONResponseBody_Item as the provided TeamRor
+func (t *ReadInstanceRors200JSONResponseBody_Item) FromTeamRor(v TeamRor) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTeamRor performs a merge with any union data inside the ReadInstanceRors200JSONResponseBody_Item, using the provided TeamRor
+func (t *ReadInstanceRors200JSONResponseBody_Item) MergeTeamRor(v TeamRor) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ReadInstanceRors200JSONResponseBody_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ReadInstanceRors200JSONResponseBody_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsPatchAction returns the union data inside the PatchItemJSONBody as a PatchAction
 func (t PatchItemJSONBody) AsPatchAction() (PatchAction, error) {
 	var body PatchAction
@@ -13642,8 +13733,10 @@ type ClientInterface interface {
 
 	// ReadInstanceRors Read all RORs associated with the instance.
 	//
+	// With `scope=all`, read instead the ROR associations of the instance and of all teams in a single request, where instance associations have a `null` `teams_id`. This requires Sysadmin permissions.
+	//
 	// Corresponds with GET /instance/rors (the `ReadInstanceRors` operationId).
-	ReadInstanceRors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ReadInstanceRors(ctx context.Context, params *ReadInstanceRorsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteInstanceRor Remove a ROR from the instance. Requires Sysadmin permissions.
 	//
@@ -16714,9 +16807,11 @@ func (c *Client) PostInstanceBrandingWithBody(ctx context.Context, id H12ad2e6Id
 
 // ReadInstanceRors Read all RORs associated with the instance.
 //
+// With `scope=all`, read instead the ROR associations of the instance and of all teams in a single request, where instance associations have a `null` `teams_id`. This requires Sysadmin permissions.
+//
 // Corresponds with GET /instance/rors (the `ReadInstanceRors` operationId).
-func (c *Client) ReadInstanceRors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReadInstanceRorsRequest(c.Server)
+func (c *Client) ReadInstanceRors(ctx context.Context, params *ReadInstanceRorsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadInstanceRorsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -23865,7 +23960,7 @@ func NewPostInstanceBrandingRequestWithBody(server string, id H12ad2e6Id, conten
 }
 
 // NewReadInstanceRorsRequest constructs an http.Request for the ReadInstanceRors method
-func NewReadInstanceRorsRequest(server string) (*http.Request, error) {
+func NewReadInstanceRorsRequest(server string, params *ReadInstanceRorsParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -23881,6 +23976,33 @@ func NewReadInstanceRorsRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Scope != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scope", *params.Scope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -32268,10 +32390,12 @@ type ClientWithResponsesInterface interface {
 
 	// ReadInstanceRorsWithResponse Read all RORs associated with the instance.
 	//
+	// With `scope=all`, read instead the ROR associations of the instance and of all teams in a single request, where instance associations have a `null` `teams_id`. This requires Sysadmin permissions.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /instance/rors (the `ReadInstanceRors` operationId).
-	ReadInstanceRorsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ReadInstanceRorsResponse, error)
+	ReadInstanceRorsWithResponse(ctx context.Context, params *ReadInstanceRorsParams, reqEditors ...RequestEditorFn) (*ReadInstanceRorsResponse, error)
 
 	// DeleteInstanceRorWithResponse Remove a ROR from the instance. Requires Sysadmin permissions.
 	//
@@ -37904,19 +38028,26 @@ type ReadInstanceRorsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]Ror
+	JSON200 *[]ReadInstanceRors200JSONResponseBody_Item
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ReadInstanceRorsResponse) GetJSON200() *[]Ror {
+func (r ReadInstanceRorsResponse) GetJSON200() *[]ReadInstanceRors200JSONResponseBody_Item {
 	return r.JSON200
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r ReadInstanceRorsResponse) GetJSON401() *Unauthorized {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ReadInstanceRorsResponse) GetJSON403() *Forbidden {
+	return r.JSON403
 }
 
 // GetBody returns the raw response body bytes
@@ -47947,11 +48078,13 @@ func (c *ClientWithResponses) PostInstanceBrandingWithBodyWithResponse(ctx conte
 
 // ReadInstanceRorsWithResponse Read all RORs associated with the instance.
 //
+// With `scope=all`, read instead the ROR associations of the instance and of all teams in a single request, where instance associations have a `null` `teams_id`. This requires Sysadmin permissions.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /instance/rors (the `ReadInstanceRors` operationId).
-func (c *ClientWithResponses) ReadInstanceRorsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ReadInstanceRorsResponse, error) {
-	rsp, err := c.ReadInstanceRors(ctx, reqEditors...)
+func (c *ClientWithResponses) ReadInstanceRorsWithResponse(ctx context.Context, params *ReadInstanceRorsParams, reqEditors ...RequestEditorFn) (*ReadInstanceRorsResponse, error) {
+	rsp, err := c.ReadInstanceRors(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -53950,7 +54083,7 @@ func ParseReadInstanceRorsResponse(rsp *http.Response) (*ReadInstanceRorsRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []Ror
+		var dest []ReadInstanceRors200JSONResponseBody_Item
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -53962,6 +54095,13 @@ func ParseReadInstanceRorsResponse(rsp *http.Response) (*ReadInstanceRorsRespons
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 
